@@ -124,3 +124,38 @@ CI (`.github/workflows/ci.yml`): pytest → small pipeline smoke → live API sm
 * **Sessions = (user, day)** weighs heavy users more. Training uses a 8,000-session sample of train days; no hyper-parameter search beyond early stopping.
 * The model is trained once offline; there's no online learning, position-bias model, diversity re-ranking or business rules.
 * User cold-start segment has only 145 test sessions — directionally interesting, statistically weak.
+
+
+## Career intelligence workspace
+
+The Next.js site now includes a separate career workspace backed by FastAPI:
+
+- Save a structured profile (skills, headline, target roles and project evidence).
+- Save job descriptions and extract a bounded skills taxonomy.
+- Compare explicit profile evidence with requirements; report matched and missing/unverified skills.
+- Generate a short, skill-gap-driven learning plan.
+- Run an auditable tool sequence: get_profile → analyze_job_description → build_learning_plan.
+- Delete the saved profile, job descriptions and agent run history from the workspace.
+
+### Career API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /career/health | Career storage and tool readiness |
+| PUT | /career/profile | Create/update profile |
+| GET | /career/profile/{user_id} | Read profile |
+| DELETE | /career/profile/{user_id} | Delete profile and related memory |
+| POST | /career/jobs | Save and analyse a job description |
+| GET | /career/jobs/{job_id}?user_id=... | Read a saved job |
+| POST | /career/agent | Run the bounded career tool orchestrator |
+| GET | /career/evaluate | Run deterministic skill-extraction regression checks |
+
+The core agent is deterministic and does not require a paid model key. An optional OpenAI-compatible chat-completions adapter can be enabled by setting all three server-side variables: RANKLAB_LLM_BASE_URL, RANKLAB_LLM_API_KEY, and RANKLAB_LLM_MODEL. It exposes only three allow-listed read/analysis/planning tools, limits the tool loop to three rounds, applies a timeout, and falls back to deterministic output when the provider is missing or unavailable. Never commit the API key or expose it to the browser.
+
+### Memory and deployment notes
+
+Career records are stored in SQLite. Set RANKLAB_CAREER_DB to a path on a persistent mounted volume to retain them across container replacement. The default data/career.sqlite3 path is suitable for local development, but a free Render instance has an ephemeral filesystem: do not assume memory survives a redeploy or instance replacement until a persistent database/volume is configured. The workspace creates a random browser-side opaque ID; it is a bearer identifier, not account authentication. Anyone who obtains it may access that profile. Do not store passwords, government IDs, payment details, or other sensitive data.
+
+### Evaluation boundary
+
+The included skill-extraction-regression-v1 suite is a small deterministic regression check, not a measured LLM benchmark. The recommender's existing offline ranking metrics remain separate from career-agent quality checks. No job-match score is an ATS score, hiring probability, or claim of interview success. Missing skills mean they were not found in the supplied profile text, not that the candidate cannot perform them.
