@@ -104,7 +104,7 @@ def health(request: Request) -> dict:
 def career_health(request: Request) -> dict:
     if not getattr(request.app.state, "career_tools_ready", False):
         raise HTTPException(503, "Career memory storage is not available.")
-    return {"status": "ok", "storage": "sqlite", "agent_mode": "deterministic_tool_orchestration"}
+    return {"status": "ok", "storage": career_agent.storage_backend(), "agent_mode": "deterministic_tool_orchestration"}
 
 
 @app.get("/recommend", response_model=RecommendResponse)

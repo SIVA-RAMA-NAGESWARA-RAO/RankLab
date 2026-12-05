@@ -115,12 +115,36 @@ def _db_path() -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
-def _connect() -> sqlite3.Connection:
+def storage_backend() -> str:
+    return "postgresql" if os.getenv("RANKLAB_DATABASE_URL", "").strip() else "sqlite"
+
+
+def _connect():
+    database_url = os.getenv("RANKLAB_DATABASE_URL", "").strip()
+    if database_url:
+        import psycopg
+        from psycopg.rows import dict_row
+        return psycopg.connect(
+            database_url,
+            row_factory=dict_row,
+            connect_timeout=10,
+            sslmode="require",
+        )
     con = sqlite3.connect(_db_path(), timeout=10)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA busy_timeout=10000")
     con.execute("PRAGMA journal_mode=WAL")
     return con
+
+
+def _execute(con, query: str, params: tuple = ()):
+    if isinstance(con, sqlite3.Connection):
+        return con.execute(query, params)
+    return con.execute(query.replace("?", "%s"), params)
+
+
+def _table(name: str) -> str:
+    return f"ranklab_private.{name}" if storage_backend() == "postgresql" else name
 
 @contextmanager
 def _db():
@@ -136,6 +160,13 @@ def _db():
 
 def init_store() -> None:
     with _db() as con:
+        if storage_backend() == "postgresql":
+            # Schema and least-privilege role are provisioned out-of-band.
+            # Startup verifies access; the runtime role cannot create or alter schema.
+            _execute(con, "SELECT 1 FROM ranklab_private.career_profiles LIMIT 0")
+            _execute(con, "SELECT 1 FROM ranklab_private.career_jobs LIMIT 0")
+            _execute(con, "SELECT 1 FROM ranklab_private.career_runs LIMIT 0")
+            return
         con.executescript("""
         CREATE TABLE IF NOT EXISTS career_profiles (
           user_id TEXT PRIMARY KEY, profile_json TEXT NOT NULL, updated_at TEXT NOT NULL
@@ -168,8 +199,8 @@ def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
         "location": str(payload.get("location", "")).strip()[:120],
     }
     with _db() as con:
-        con.execute(
-            "INSERT INTO career_profiles(user_id,profile_json,updated_at) VALUES(?,?,?) "
+        _execute(con, 
+            f"INSERT INTO {_table('career_profiles')}(user_id,profile_json,updated_at) VALUES(?,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json,updated_at=excluded.updated_at",
             (user_id, json.dumps(profile, ensure_ascii=False), _now()),
         )
@@ -178,7 +209,7 @@ def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
 def get_profile(user_id: str) -> dict[str, Any] | None:
     user_id = _valid_user_id(user_id)
     with _db() as con:
-        row = con.execute("SELECT profile_json,updated_at FROM career_profiles WHERE user_id=?", (user_id,)).fetchone()
+        row = _execute(con, f"SELECT profile_json,updated_at FROM {_table('career_profiles')} WHERE user_id=?", (user_id,)).fetchone()
     if not row:
         return None
     return {"user_id": user_id, **json.loads(row["profile_json"]), "updated_at": row["updated_at"]}
@@ -282,8 +313,8 @@ def save_job(user_id: str, title: str, company: str, description: str) -> dict[s
     analysis = analyze_job(profile, title, company, description)
     job_id = str(uuid.uuid4())
     with _db() as con:
-        con.execute(
-            "INSERT INTO career_jobs(job_id,user_id,title,company,description,created_at) VALUES(?,?,?,?,?,?)",
+        _execute(con, 
+            f"INSERT INTO {_table('career_jobs')}(job_id,user_id,title,company,description,created_at) VALUES(?,?,?,?,?,?)",
             (job_id, user_id, title.strip()[:160], company.strip()[:160], description.strip()[:20000], _now()),
         )
     return {"job_id": job_id, **analysis}
@@ -291,8 +322,8 @@ def save_job(user_id: str, title: str, company: str, description: str) -> dict[s
 def get_job(user_id: str, job_id: str) -> dict[str, Any] | None:
     user_id = _valid_user_id(user_id)
     with _db() as con:
-        row = con.execute(
-            "SELECT job_id,title,company,description,created_at FROM career_jobs WHERE user_id=? AND job_id=?",
+        row = _execute(con, 
+            f"SELECT job_id,title,company,description,created_at FROM {_table('career_jobs')} WHERE user_id=? AND job_id=?",
             (user_id, job_id),
         ).fetchone()
     if not row:
@@ -399,8 +430,8 @@ def run_agent(user_id: str, message: str, job_id: str | None = None) -> dict[str
         raise LookupError("Saved job description not found for this profile.")
     if job is None:
         with _db() as con:
-            row = con.execute(
-                "SELECT job_id,title,company,description FROM career_jobs WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
+            row = _execute(con, 
+                f"SELECT job_id,title,company,description FROM {_table('career_jobs')} WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
                 (user_id,),
             ).fetchone()
         job = dict(row) if row else None
@@ -435,8 +466,8 @@ def run_agent(user_id: str, message: str, job_id: str | None = None) -> dict[str
                 "agent_mode": "llm_tool_calling" if llm_answer else "deterministic_fallback",
                 "tools_used": tools_used, "result": result, "generated_at": _now()}
     with _db() as con:
-        con.execute(
-            "INSERT INTO career_runs(run_id,user_id,intent,result_json,created_at) VALUES(?,?,?,?,?)",
+        _execute(con, 
+            f"INSERT INTO {_table('career_runs')}(run_id,user_id,intent,result_json,created_at) VALUES(?,?,?,?,?)",
             (response["run_id"], user_id, intent, json.dumps(response, ensure_ascii=False), response["generated_at"]),
         )
     return response
@@ -466,10 +497,10 @@ def delete_profile(user_id: str) -> bool:
     """Delete a profile and all saved role descriptions and agent runs for that ID."""
     user_id = _valid_user_id(user_id)
     with _db() as con:
-        exists = con.execute("SELECT 1 FROM career_profiles WHERE user_id=?", (user_id,)).fetchone()
+        exists = _execute(con, f"SELECT 1 FROM {_table('career_profiles')} WHERE user_id=?", (user_id,)).fetchone()
         if not exists:
             return False
-        con.execute("DELETE FROM career_jobs WHERE user_id=?", (user_id,))
-        con.execute("DELETE FROM career_runs WHERE user_id=?", (user_id,))
-        con.execute("DELETE FROM career_profiles WHERE user_id=?", (user_id,))
+        _execute(con, f"DELETE FROM {_table('career_jobs')} WHERE user_id=?", (user_id,))
+        _execute(con, f"DELETE FROM {_table('career_runs')} WHERE user_id=?", (user_id,))
+        _execute(con, f"DELETE FROM {_table('career_profiles')} WHERE user_id=?", (user_id,))
     return True
