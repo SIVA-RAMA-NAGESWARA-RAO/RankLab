@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import contextmanager
 import re
 import sqlite3
 import uuid
@@ -86,8 +87,20 @@ def _connect() -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     return con
 
+@contextmanager
+def _db():
+    con = _connect()
+    try:
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
 def init_store() -> None:
-    with _connect() as con:
+    with _db() as con:
         con.executescript("""
         CREATE TABLE IF NOT EXISTS career_profiles (
           user_id TEXT PRIMARY KEY, profile_json TEXT NOT NULL, updated_at TEXT NOT NULL
@@ -119,7 +132,7 @@ def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
         "target_roles": sorted({str(s).strip()[:100] for s in payload.get("target_roles", []) if str(s).strip()})[:20],
         "location": str(payload.get("location", "")).strip()[:120],
     }
-    with _connect() as con:
+    with _db() as con:
         con.execute(
             "INSERT INTO career_profiles(user_id,profile_json,updated_at) VALUES(?,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json,updated_at=excluded.updated_at",
@@ -303,3 +316,15 @@ def evaluate_agent() -> dict[str, Any]:
     return {"suite": "skill-extraction-regression-v1", "cases": len(rows), "passed": passed,
             "pass_rate": round(passed / len(rows), 3), "results": rows,
             "note": "Rule-based regression checks only; not an LLM quality benchmark or real-user outcome."}
+
+def delete_profile(user_id: str) -> bool:
+    """Delete a profile and all saved role descriptions and agent runs for that ID."""
+    user_id = _valid_user_id(user_id)
+    with _db() as con:
+        exists = con.execute("SELECT 1 FROM career_profiles WHERE user_id=?", (user_id,)).fetchone()
+        if not exists:
+            return False
+        con.execute("DELETE FROM career_jobs WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM career_runs WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM career_profiles WHERE user_id=?", (user_id,))
+    return True
