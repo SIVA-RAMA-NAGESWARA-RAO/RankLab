@@ -87,7 +87,7 @@ app.state.system = None
 def health(request: Request) -> dict:
     sys_ = getattr(request.app.state, "system", None)
     return {
-        "status": "ok" if sys_ is not None else "no_model",
+        "status": "ok" if sys_ is not None else "degraded",
         "model_loaded": sys_ is not None,
         "career_tools_ready": True,
         "model_load_error": getattr(request.app.state, "model_load_error", None),
@@ -134,6 +134,17 @@ def read_career_profile(user_id: str) -> dict[str, Any]:
     if profile is None:
         raise HTTPException(404, "Career profile not found.")
     return profile
+
+
+@app.delete("/career/profile/{user_id}")
+def remove_career_profile(user_id: str) -> dict[str, bool]:
+    try:
+        deleted = career_agent.delete_profile(user_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    if not deleted:
+        raise HTTPException(404, "Career profile not found.")
+    return {"deleted": True}
 
 
 @app.post("/career/jobs")
