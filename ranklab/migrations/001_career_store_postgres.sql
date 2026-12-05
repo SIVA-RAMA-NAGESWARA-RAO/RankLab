@@ -32,6 +32,19 @@ CREATE INDEX IF NOT EXISTS idx_career_jobs_user
 CREATE INDEX IF NOT EXISTS idx_career_runs_user
   ON ranklab_private.career_runs(user_id, created_at DESC);
 
+REVOKE ALL ON ALL TABLES IN SCHEMA ranklab_private FROM PUBLIC, anon, authenticated;
+
+ALTER TABLE ranklab_private.career_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ranklab_private.career_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ranklab_private.career_runs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY ranklab_app_all ON ranklab_private.career_profiles
+  FOR ALL TO ranklab_app USING (true) WITH CHECK (true);
+CREATE POLICY ranklab_app_all ON ranklab_private.career_jobs
+  FOR ALL TO ranklab_app USING (true) WITH CHECK (true);
+CREATE POLICY ranklab_app_all ON ranklab_private.career_runs
+  FOR ALL TO ranklab_app USING (true) WITH CHECK (true);
+
 GRANT SELECT, INSERT, UPDATE, DELETE
   ON ALL TABLES IN SCHEMA ranklab_private TO ranklab_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA ranklab_private
