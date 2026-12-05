@@ -70,6 +70,40 @@ SKILL_ALIASES: dict[str, tuple[str, ...]] = {
     "html/css": ("html", "css"),
     "power bi": ("power bi",),
     "tableau": ("tableau",),
+    "apache spark": ("apache spark", "spark"),
+    "pyspark": ("pyspark",),
+    "airflow": ("apache airflow", "airflow"),
+    "dbt": ("dbt", "data build tool"),
+    "snowflake": ("snowflake",),
+    "bigquery": ("bigquery", "big query"),
+    "data engineering": ("data engineering",),
+    "data modeling": ("data modeling", "data modelling"),
+    "etl": ("etl", "extract transform load"),
+    "kafka": ("apache kafka", "kafka"),
+    "graphql": ("graphql",),
+    "spring": ("spring framework",),
+    "hibernate": ("hibernate",),
+    "maven": ("maven",),
+    "gradle": ("gradle",),
+    "django": ("django",),
+    "flask": ("flask",),
+    "express": ("express.js", "expressjs"),
+    "pydantic": ("pydantic",),
+    "tailwind css": ("tailwind css", "tailwind"),
+    "vite": ("vite",),
+    "c++": ("c++", "cpp"),
+    "c#": ("c#", "c sharp"),
+    "bash": ("bash", "shell scripting"),
+    "linux": ("linux",),
+    "jwt": ("jwt", "json web token"),
+    "oauth": ("oauth", "oauth 2.0"),
+    "websockets": ("websocket", "websockets"),
+    "playwright": ("playwright",),
+    "selenium": ("selenium",),
+    "junit": ("junit",),
+    "firebase": ("firebase",),
+    "supabase": ("supabase",),
+    "dynamodb": ("dynamodb", "dynamo db"),
 }
 
 def _now() -> str:
@@ -161,24 +195,61 @@ def _extract_skills(text: str) -> list[str]:
                 break
     return sorted(set(found))
 
+def _matching_sentences(text: str, skill: str, limit: int = 2) -> list[str]:
+    aliases = SKILL_ALIASES.get(skill, (skill,))
+    sentences = re.split(r"(?<=[.!?])\\s+|\\n+", text)
+    matches = []
+    for sentence in sentences:
+        candidate = sentence.strip()
+        if not candidate or len(candidate) > 500:
+            continue
+        if any(re.search(r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])", candidate.lower()) for alias in aliases):
+            matches.append(candidate)
+        if len(matches) >= limit:
+            break
+    return matches
+
 def analyze_job(profile: dict[str, Any], title: str, company: str, description: str) -> dict[str, Any]:
     if len(description.strip()) < 80:
         raise ValueError("Please provide a fuller job description (at least 80 characters).")
     jd_skills = _extract_skills(description + " " + title)
-    profile_text = " ".join([
-        profile.get("headline", ""),
-        " ".join(profile.get("skills", [])),
-        profile.get("experience_summary", ""),
-    ])
+    profile_sections = [
+        str(profile.get("headline", "")),
+        ", ".join(profile.get("skills", [])),
+        str(profile.get("experience_summary", "")),
+    ]
+    profile_text = " ".join(profile_sections)
     candidate_skills = set(_extract_skills(profile_text))
-    explicit_skills = set(_extract_skills(" ".join(profile.get("skills", []))))
+    explicit_skills = set(_extract_skills(" ".join(profile.get("skills", [])))
     matched = sorted(set(jd_skills) & candidate_skills)
     missing = sorted(set(jd_skills) - candidate_skills)
     explicit = sorted(set(jd_skills) & explicit_skills)
     coverage = len(matched) / len(jd_skills) if jd_skills else 0.0
     evidence_coverage = len(explicit) / len(jd_skills) if jd_skills else 0.0
-    # Score is a transparent heuristic, never a hiring probability.
     fit_score = round(100 * (0.75 * coverage + 0.25 * evidence_coverage), 1) if jd_skills else None
+    evidence = []
+    required, preferred, unspecified = [], [], []
+    for skill in jd_skills:
+        jd_snippets = _matching_sentences(description, skill)
+        signal_text = " ".join(jd_snippets).lower()
+        if re.search(r"\\b(required|must[- ]have|minimum qualifications|basic qualifications)\\b", signal_text):
+            requirement = "required"
+            required.append(skill)
+        elif re.search(r"\\b(preferred|nice to have|bonus|a plus)\\b", signal_text):
+            requirement = "preferred"
+            preferred.append(skill)
+        else:
+            requirement = "unspecified"
+            unspecified.append(skill)
+        profile_snippets = []
+        for section in profile_sections:
+            profile_snippets.extend(_matching_sentences(section, skill, limit=2))
+        evidence.append({
+            "skill": skill,
+            "requirement_signal": requirement,
+            "profile_evidence": profile_snippets[:3],
+            "job_description_evidence": jd_snippets,
+        })
     seniority_terms = [x for x in ("intern", "junior", "entry-level", "senior", "staff", "lead") if x in description.lower()]
     return {
         "job": {"title": title.strip()[:160], "company": company.strip()[:160]},
@@ -191,7 +262,12 @@ def analyze_job(profile: dict[str, Any], title: str, company: str, description: 
             "missing_or_unverified_skills": missing,
             "detected_job_skills": jd_skills,
             "skill_coverage": round(coverage, 3),
+            "required_skills": required,
+            "preferred_skills": preferred,
+            "unspecified_skills": unspecified,
+            "requirement_signal_note": "Required/preferred labels are inferred from nearby wording; verify them against the original posting.",
         },
+        "retrieved_evidence": evidence,
         "seniority_signals": seniority_terms,
         "next_steps": [
             f"Add a concrete project or experience example demonstrating {skill}." for skill in missing[:3]
