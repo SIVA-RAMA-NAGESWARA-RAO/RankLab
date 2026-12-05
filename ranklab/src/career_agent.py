@@ -431,7 +431,7 @@ def run_agent(user_id: str, message: str, job_id: str | None = None) -> dict[str
     llm_answer = _optional_llm_answer(message, profile, job, tools_used)
     if llm_answer:
         answer = llm_answer
-    response = {"run_id": str(uuid.uuid4()), "user_id": user_id, "answer": answer,
+    response = {"run_id": str(uuid.uuid4()), "user_id": user_id, "intent": intent, "answer": answer,
                 "agent_mode": "llm_tool_calling" if llm_answer else "deterministic_fallback",
                 "tools_used": tools_used, "result": result, "generated_at": _now()}
     with _db() as con:
