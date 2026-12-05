@@ -11,14 +11,18 @@ const emptyProfile: Omit<Profile, "user_id"> = { name: "", headline: "", skills:
 
 function getBrowserId() {
   const key = "ranklab.career.userId";
-  let value = window.localStorage.getItem(key);
-  if (!value) {
-    value = typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : "rl-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-    window.localStorage.setItem(key, value);
+  try {
+    let value = window.localStorage.getItem(key);
+    if (!value) {
+      value = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : "rl-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      window.localStorage.setItem(key, value);
+    }
+    return value;
+  } catch {
+    return "rl-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
-  return value;
 }
 
 export default function CareerWorkspace() {
@@ -81,7 +85,7 @@ export default function CareerWorkspace() {
       const response = await fetch("/api/career/profile?user_id=" + encodeURIComponent(userId), { method: "DELETE" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.detail ?? "Could not delete the saved profile.");
-      window.localStorage.removeItem("ranklab.career.userId");
+      try { window.localStorage.removeItem("ranklab.career.userId"); } catch { /* memory-only browser context */ }
       setUserId(getBrowserId());
       setProfile(emptyProfile); setAnalysis(null); setAgent(null);
       setNotice("Saved profile, job descriptions and agent history deleted.");
