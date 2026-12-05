@@ -32,6 +32,7 @@ def test_learning_plan_and_eval_are_bounded():
     evaluation = evaluate_agent()
     assert evaluation["cases"] == 4
     assert 0 <= evaluation["pass_rate"] <= 1
+    assert evaluation["passed"] == evaluation["cases"]
 
 
 def test_short_job_description_rejected():
