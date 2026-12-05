@@ -132,15 +132,15 @@ def _connect():
         )
     con = sqlite3.connect(_db_path(), timeout=10)
     con.row_factory = sqlite3.Row
-    _execute(con, "PRAGMA busy_timeout=10000")
-    _execute(con, "PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA busy_timeout=10000")
+    con.execute("PRAGMA journal_mode=WAL")
     return con
 
 
 def _execute(con, query: str, params: tuple = ()):
     if isinstance(con, sqlite3.Connection):
-        return _execute(con, query, params)
-    return _execute(con, query.replace("?", "%s"), params)
+        return con.execute(query, params)
+    return con.execute(query.replace("?", "%s"), params)
 
 
 def _table(name: str) -> str:
