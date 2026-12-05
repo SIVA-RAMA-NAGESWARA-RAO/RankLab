@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import RecommendationLab from "./recommendation-lab";
+import CareerWorkspace from "./career-workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,7 @@ export default function HomePage() {
       <header className="topbar">
         <a className="brand" href="#top" aria-label="RankLab home"><span className="brand-mark">R</span><span>ranklab<span className="brand-period">.</span></span></a>
         <nav className="topnav" aria-label="Main navigation">
-          <a href="#results">Results</a><a href="#method">Method</a><a href="#live-demo">Live demo</a><a href="#limitations">Research notes</a>
+          <a href="#results">Results</a><a href="#method">Method</a><a href="#live-demo">Live demo</a><a href="#career-agent">Career agent</a><a href="#limitations">Research notes</a>
         </nav>
         <a className="github-link" href="https://github.com/SIVA-RAMA-NAGESWARA-RAO/RankLab" target="_blank" rel="noreferrer">Source code <span aria-hidden="true">↗</span></a>
       </header>
@@ -144,6 +145,8 @@ export default function HomePage() {
         <div className="demo-intro"><span className="eyebrow">06 — INTERACTIVE EXPLORATION</span><h2>See the ranker<br/><em>make a decision.</em></h2><p>Request recommendations for a sample profile. Each result includes the signals that influenced its position.</p><div className="demo-note"><span className="status-dot"/> Live inference API <span>·</span> sample user IDs: u0001–u2000</div></div>
         <RecommendationLab />
       </section>
+
+      <CareerWorkspace />
 
       <section className="content-section caveats-section" id="limitations">
         <SectionHeading eyebrow="07 — RESEARCH NOTES" title="What these results do — and don't — say." note="The benchmark is designed to test whether the pipeline can recover ranking signal. It is not a claim of production lift." />
