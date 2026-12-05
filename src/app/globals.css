@@ -58,3 +58,7 @@
 .career-disclaimer{max-width:900px;margin-top:17px}
 @media(max-width:900px){.career-workspace{grid-template-columns:1fr}.career-heading{display:block}.career-heading>p{margin-top:12px}}
 @media(max-width:680px){.career-section{padding-top:65px;padding-bottom:65px}.career-profile-panel,.career-job-panel{padding:18px}.career-skill-columns{grid-template-columns:1fr}.career-result-head h4{font-size:15px}}
+
+.career-delete{display:block;width:100%;margin-top:9px;padding:10px;border:1px solid #eadfd5;border-radius:4px;background:#fff;color:#8c6249;font-size:9px;font-weight:600;cursor:pointer}
+.career-delete:hover{background:#fbf5ef}
+.career-delete:disabled{opacity:.5;cursor:wait}
