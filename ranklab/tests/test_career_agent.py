@@ -22,6 +22,7 @@ def test_profile_persistence_and_agent_tool_trace(tmp_path, monkeypatch):
     response = run_agent("test-user-123", "Review my career profile")
     assert response["intent"] == "career_profile_review"
     assert response["tools_used"][0]["tool"] == "get_profile"
+    assert response["agent_mode"] == "deterministic_fallback"
 
 
 def test_learning_plan_and_eval_are_bounded():
@@ -37,3 +38,20 @@ def test_short_job_description_rejected():
     import pytest
     with pytest.raises(ValueError):
         analyze_job({}, "Engineer", "Company", "Too short")
+
+
+def test_delete_profile_removes_saved_memory(tmp_path, monkeypatch):
+    from src.career_agent import delete_profile
+    monkeypatch.setenv("RANKLAB_CAREER_DB", str(tmp_path / "career.sqlite3"))
+    init_store()
+    save_profile({"user_id": "delete-user-1", "headline": "Engineer"})
+    assert delete_profile("delete-user-1") is True
+    assert get_profile("delete-user-1") is None
+    assert delete_profile("delete-user-1") is False
+
+
+def test_invalid_user_identifier_is_rejected():
+    import pytest
+    from src.career_agent import get_profile
+    with pytest.raises(ValueError):
+        get_profile("../../other-user")
