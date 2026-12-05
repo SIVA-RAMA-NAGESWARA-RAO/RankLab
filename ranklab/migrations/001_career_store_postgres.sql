@@ -38,6 +38,10 @@ ALTER TABLE ranklab_private.career_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ranklab_private.career_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ranklab_private.career_runs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS ranklab_app_all ON ranklab_private.career_profiles;
+DROP POLICY IF EXISTS ranklab_app_all ON ranklab_private.career_jobs;
+DROP POLICY IF EXISTS ranklab_app_all ON ranklab_private.career_runs;
+
 CREATE POLICY ranklab_app_all ON ranklab_private.career_profiles
   FOR ALL TO ranklab_app USING (true) WITH CHECK (true);
 CREATE POLICY ranklab_app_all ON ranklab_private.career_jobs
