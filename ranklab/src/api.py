@@ -102,7 +102,7 @@ def career_health() -> dict:
 @app.get("/recommend", response_model=RecommendResponse)
 def recommend(
     request: Request,
-    user_id: str = Query(..., min_length=5, max_length=20, pattern=r"^u\d{4}$"),
+    user_id: str = Query(..., description="Sample user identifier, e.g. u0042"),
     k: int = Query(10, ge=1, le=100),
     as_of_day: int | None = Query(None, ge=0, description="Simulate a past day; default = now"),
 ) -> dict:
