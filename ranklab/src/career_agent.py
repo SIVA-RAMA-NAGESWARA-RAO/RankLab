@@ -142,7 +142,7 @@ def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
 
 def get_profile(user_id: str) -> dict[str, Any] | None:
     user_id = _valid_user_id(user_id)
-    with _connect() as con:
+    with _db() as con:
         row = con.execute("SELECT profile_json,updated_at FROM career_profiles WHERE user_id=?", (user_id,)).fetchone()
     if not row:
         return None
@@ -204,7 +204,7 @@ def save_job(user_id: str, title: str, company: str, description: str) -> dict[s
         raise LookupError("Create a career profile before saving or analysing a job.")
     analysis = analyze_job(profile, title, company, description)
     job_id = str(uuid.uuid4())
-    with _connect() as con:
+    with _db() as con:
         con.execute(
             "INSERT INTO career_jobs(job_id,user_id,title,company,description,created_at) VALUES(?,?,?,?,?,?)",
             (job_id, user_id, title.strip()[:160], company.strip()[:160], description.strip()[:20000], _now()),
@@ -213,7 +213,7 @@ def save_job(user_id: str, title: str, company: str, description: str) -> dict[s
 
 def get_job(user_id: str, job_id: str) -> dict[str, Any] | None:
     user_id = _valid_user_id(user_id)
-    with _connect() as con:
+    with _db() as con:
         row = con.execute(
             "SELECT job_id,title,company,description,created_at FROM career_jobs WHERE user_id=? AND job_id=?",
             (user_id, job_id),
@@ -257,7 +257,7 @@ def run_agent(user_id: str, message: str, job_id: str | None = None) -> dict[str
     tools_used: list[dict[str, str]] = [{"tool": "get_profile", "status": "ok"}]
     job = get_job(user_id, job_id) if job_id else None
     if job is None:
-        with _connect() as con:
+        with _db() as con:
             row = con.execute(
                 "SELECT job_id,title,company,description FROM career_jobs WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
                 (user_id,),
@@ -289,7 +289,7 @@ def run_agent(user_id: str, message: str, job_id: str | None = None) -> dict[str
         answer = "Your career profile is saved. Add a job description to receive a role-specific match and skill-gap plan."
     response = {"run_id": str(uuid.uuid4()), "user_id": user_id, "answer": answer,
                 "tools_used": tools_used, "result": result, "generated_at": _now()}
-    with _connect() as con:
+    with _db() as con:
         con.execute(
             "INSERT INTO career_runs(run_id,user_id,intent,result_json,created_at) VALUES(?,?,?,?,?)",
             (response["run_id"], user_id, intent, json.dumps(response, ensure_ascii=False), response["generated_at"]),
