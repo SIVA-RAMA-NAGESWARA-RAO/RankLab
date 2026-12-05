@@ -9,12 +9,12 @@ export default function RecommendationLab(){
   const [data,setData]=useState<Payload|null>(null);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
-  const [apiState,setApiState]=useState<"checking"|"online"|"offline">("checking");
+  const [apiState,setApiState]=useState<"checking"|"online"|"degraded"|"offline">("checking");
 
   useEffect(()=>{
     const controller=new AbortController();
     fetch("/api/health",{signal:controller.signal,cache:"no-store"})
-      .then(async response=>{if(!response.ok)throw new Error("API unavailable");const body=await response.json();if(body.status!=="ok"||body.model_loaded!==true)throw new Error("Model is not loaded");setApiState("online");})
+      .then(async response=>{if(!response.ok)throw new Error("API unavailable");const body=await response.json();if(body.career_tools_ready===true){setApiState(body.model_loaded===true?"online":"degraded");return;}if(body.model_loaded===true){setApiState("online");return;}throw new Error("Services are unavailable");})
       .catch(()=>{if(!controller.signal.aborted)setApiState("offline");});
     return ()=>controller.abort();
   },[]);
@@ -34,7 +34,7 @@ export default function RecommendationLab(){
   }
 
   return <div className="recommendation-box">
-    <div className="recommendation-head"><div><h3>Recommendation explorer</h3><p>Sample profiles from the generated benchmark dataset.</p></div><span className={`api-status ${apiState==="online"?"": "offline"}`}>{apiState==="checking"?"CHECKING API":apiState==="online"?"● MODEL ONLINE":"● API OFFLINE"}</span></div>
+    <div className="recommendation-head"><div><h3>Recommendation explorer</h3><p>Sample profiles from the generated benchmark dataset.</p></div><span className={`api-status ${apiState==="online"?"": "offline"}`}>{apiState==="checking"?"CHECKING API":apiState==="online"?"● MODEL ONLINE":apiState==="degraded"?"● CAREER TOOLS READY":"● API OFFLINE"}</span></div>
     <form className="recommend-form" onSubmit={submit}><label><span>USER PROFILE ID</span><input value={userId} onChange={e=>setUserId(e.target.value)} placeholder="u0042" autoComplete="off" maxLength={5}/></label><button type="submit" disabled={loading}>{loading?"Ranking…":"Find matches →"}</button></form>
     {error?<div className="demo-message" role="alert">{error}</div>:null}
     {data?<div className="recommend-results"><div className="results-meta"><span>{data.items.length} RECOMMENDATIONS</span><span>{data.cold_start?"COLD-START PROFILE":"PERSONALISED PROFILE"} · {data.n_candidates} CANDIDATES</span></div>

@@ -25,9 +25,14 @@ jobs:
         run: python -m src.pipeline --small --embedder lsa --no-ablation --data-dir /tmp/d --artifacts-dir /tmp/a --reports-dir /tmp/r
       - name: API smoke test
         run: |
-          RANKLAB_DATA_DIR=/tmp/d RANKLAB_ARTIFACTS_DIR=/tmp/a uvicorn src.api:app --port 8000 &
+          RANKLAB_DATA_DIR=/tmp/d RANKLAB_ARTIFACTS_DIR=/tmp/a RANKLAB_CAREER_DB=/tmp/career.sqlite3 uvicorn src.api:app --port 8000 &
           for i in $(seq 1 30); do curl -sf localhost:8000/health && break || sleep 1; done
           curl -sf "localhost:8000/recommend?user_id=u0001&k=3" | python -m json.tool
+          curl -sf localhost:8000/career/health | python -m json.tool
+          curl -sf localhost:8000/career/evaluate | python -m json.tool
+          curl -sf -X PUT localhost:8000/career/profile -H "Content-Type: application/json" -d '{"user_id":"ci-test-user","headline":"Python backend engineer","skills":["Python","FastAPI","SQL"]}' | python -m json.tool
+          curl -sf -X POST localhost:8000/career/jobs -H "Content-Type: application/json" -d '{"user_id":"ci-test-user","title":"Backend Intern","company":"CI Demo","description":"Build Python FastAPI backend services using SQL, Docker and AWS. Write unit tests, document APIs and collaborate with engineers on reliable production software."}' | python -m json.tool
+          curl -sf -X POST localhost:8000/career/agent -H "Content-Type: application/json" -d '{"user_id":"ci-test-user","message":"Find my skill gaps and create a learning plan"}' | python -m json.tool
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-report
@@ -45,3 +50,5 @@ jobs:
           docker run -d --name rl -p 8000:8000 ranklab
           for i in $(seq 1 60); do curl -sf localhost:8000/health && break || sleep 2; done
           curl -sf "localhost:8000/recommend?user_id=u0001&k=5" | python3 -m json.tool
+          curl -sf localhost:8000/career/health | python3 -m json.tool
+          curl -sf localhost:8000/career/evaluate | python3 -m json.tool
