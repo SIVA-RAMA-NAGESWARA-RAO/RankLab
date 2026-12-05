@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Profile = { user_id: string; name: string; headline: string; skills: string[]; experience_summary: string; target_roles: string[]; location: string };
 type Analysis = { job_id: string; job: { title: string; company: string }; fit: { score: number | null; label: string; score_note: string; matched_skills: string[]; missing_or_unverified_skills: string[]; detected_job_skills: string[]; skill_coverage: number }; next_steps: string[] };
+type EvalReport = { suite: string; cases: number; passed: number; pass_rate: number; note: string };
 type AgentReply = { agent_mode?: string; answer: string; tools_used: { tool: string; status: string }[]; result: { learning_plan?: { duration_weeks: number; weeks: { week: number; focus: string; deliverable: string; proof: string }[] } } };
 
 const emptyProfile: Omit<Profile, "user_id"> = { name: "", headline: "", skills: [], experience_summary: "", target_roles: [], location: "" };
@@ -28,11 +29,16 @@ export default function CareerWorkspace() {
   const [description, setDescription] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [agent, setAgent] = useState<AgentReply | null>(null);
+  const [evaluation, setEvaluation] = useState<EvalReport | null>(null);
   const [busy, setBusy] = useState<"profile" | "job" | "agent" | "">("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
+    fetch("/api/career/evaluate", { cache: "no-store" })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((report) => { if (report) setEvaluation(report); })
+      .catch(() => undefined);
     const id = getBrowserId();
     setUserId(id);
     fetch("/api/career/profile?user_id=" + encodeURIComponent(id), { cache: "no-store" })
