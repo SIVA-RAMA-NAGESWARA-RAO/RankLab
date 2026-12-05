@@ -220,7 +220,7 @@ def analyze_job(profile: dict[str, Any], title: str, company: str, description: 
     ]
     profile_text = " ".join(profile_sections)
     candidate_skills = set(_extract_skills(profile_text))
-    explicit_skills = set(_extract_skills(" ".join(profile.get("skills", [])))
+    explicit_skills = set(_extract_skills(" ".join(profile.get("skills", []))))
     matched = sorted(set(jd_skills) & candidate_skills)
     missing = sorted(set(jd_skills) - candidate_skills)
     explicit = sorted(set(jd_skills) & explicit_skills)
