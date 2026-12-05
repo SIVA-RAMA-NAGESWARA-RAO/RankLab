@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Profile = { user_id: string; name: string; headline: string; skills: string[]; experience_summary: string; target_roles: string[]; location: string };
 type Analysis = { job_id: string; job: { title: string; company: string }; fit: { score: number | null; label: string; score_note: string; matched_skills: string[]; missing_or_unverified_skills: string[]; detected_job_skills: string[]; skill_coverage: number }; next_steps: string[] };
-type AgentReply = { answer: string; tools_used: { tool: string; status: string }[]; result: { learning_plan?: { duration_weeks: number; weeks: { week: number; focus: string; deliverable: string; proof: string }[] } } };
+type AgentReply = { agent_mode?: string; answer: string; tools_used: { tool: string; status: string }[]; result: { learning_plan?: { duration_weeks: number; weeks: { week: number; focus: string; deliverable: string; proof: string }[] } } };
 
 const emptyProfile: Omit<Profile, "user_id"> = { name: "", headline: "", skills: [], experience_summary: "", target_roles: [], location: "" };
 
@@ -68,6 +68,21 @@ export default function CareerWorkspace() {
     finally { setBusy(""); }
   }
 
+  async function deleteProfile() {
+    if (!window.confirm("Delete this saved profile, job descriptions and agent history? This cannot be undone.")) return;
+    setBusy("profile"); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/career/profile?user_id=" + encodeURIComponent(userId), { method: "DELETE" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail ?? "Could not delete the saved profile.");
+      window.localStorage.removeItem("ranklab.career.userId");
+      setUserId(getBrowserId());
+      setProfile(emptyProfile); setAnalysis(null); setAgent(null);
+      setNotice("Saved profile, job descriptions and agent history deleted.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Profile deletion failed."); }
+    finally { setBusy(""); }
+  }
+
   async function analyze(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy("job"); setError(""); setNotice(""); setAnalysis(null); setAgent(null);
     try {
@@ -113,6 +128,7 @@ export default function CareerWorkspace() {
         <label className="career-field"><span>LOCATION (OPTIONAL)</span><input value={profile.location} onChange={(e) => updateProfile("location", e.target.value)} maxLength={120} placeholder="Hyderabad / Remote"/></label>
         <label className="career-field"><span>PROJECTS & EXPERIENCE EVIDENCE</span><textarea value={profile.experience_summary} onChange={(e) => updateProfile("experience_summary", e.target.value)} maxLength={8000} rows={5} placeholder="Describe what you built, the tools used, your contribution, tests and measurable outcomes."/></label>
         <button className="career-save" type="button" disabled={!userId || busy !== ""} onClick={saveProfile}>{busy === "profile" ? "Saving…" : "Save career profile"} <span>↗</span></button>
+        <button className="career-delete" type="button" disabled={!userId || busy !== ""} onClick={deleteProfile}>Delete saved profile & memory</button>
         <p className="career-privacy">Your profile is linked to an opaque browser ID stored locally. Anyone with that ID can access its saved profile; do not enter sensitive personal data.</p>
       </div>
       <div className="career-job-panel">
@@ -135,7 +151,7 @@ export default function CareerWorkspace() {
           </div>
           {agent?.result.learning_plan ? <div className="career-plan"><span className="career-kicker">YOUR ACTION PLAN · {agent.result.learning_plan.duration_weeks} WEEKS</span>{agent.result.learning_plan.weeks.map((week) => <article key={week.week}><span>WEEK {week.week}</span><div><strong>{week.focus}</strong><p>{week.deliverable}</p><small>Proof: {week.proof}</small></div></article>)}</div> : null}
           <p className="career-agent-answer">{agent?.answer ?? "Your role analysis is ready. The action plan will appear when the agent tool completes."}</p>
-          <p className="career-tool-trace">TOOLS USED: {agent?.tools_used.map((tool) => tool.tool).join(" · ") ?? "profile + job-description analyser"}</p>
+          <p className="career-tool-trace">MODE: {agent?.agent_mode ?? "deterministic"} · TOOLS: {agent?.tools_used.map((tool) => tool.tool).join(" · ") ?? "profile + job-description analyser"}</p>
         </div> : <div className="career-empty"><span>↳</span><p>Your role-fit breakdown and learning plan will appear here after analysis.</p></div>}
       </div>
     </div>
