@@ -1,0 +1,4 @@
+# Real sentence embeddings (default embedder). CPU-only torch keeps the image/CI download small:
+#   pip install -r requirements-sbert.txt --extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
+sentence-transformers>=3.0

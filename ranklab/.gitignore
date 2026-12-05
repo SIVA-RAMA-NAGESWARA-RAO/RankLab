@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# generated (reproduce with `python -m src.pipeline`; seeded + deterministic)
+data/*.jsonl
+data/meta.json
+artifacts/
+# reports/RESULTS.md and reports/results.json ARE committed
