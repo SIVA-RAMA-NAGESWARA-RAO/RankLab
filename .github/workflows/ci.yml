@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+defaults:
+  run:
+    working-directory: ranklab
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ranklab/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Unit + integration tests (LSA embeddings, tiny data)
+        run: python -m pytest
+      - name: Pipeline smoke test (data -> train -> eval -> report)
+        run: python -m src.pipeline --small --embedder lsa --no-ablation --data-dir /tmp/d --artifacts-dir /tmp/a --reports-dir /tmp/r
+      - name: API smoke test
+        run: |
+          RANKLAB_DATA_DIR=/tmp/d RANKLAB_ARTIFACTS_DIR=/tmp/a RANKLAB_CAREER_DB=/tmp/career.sqlite3 uvicorn src.api:app --port 8000 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break || sleep 1; done
+          curl -sf "localhost:8000/recommend?user_id=u0001&k=3" | python -m json.tool
+          curl -sf localhost:8000/career/health | python -m json.tool
+          curl -sf localhost:8000/career/evaluate | python -m json.tool
+          curl -sf -X PUT localhost:8000/career/profile -H "Content-Type: application/json" -d '{"user_id":"ci-test-user","headline":"Python backend engineer","skills":["Python","FastAPI","SQL"]}' | python -m json.tool
+          curl -sf -X POST localhost:8000/career/jobs -H "Content-Type: application/json" -d '{"user_id":"ci-test-user","title":"Backend Intern","company":"CI Demo","description":"Build Python FastAPI backend services using SQL, Docker and AWS. Write unit tests, document APIs and collaborate with engineers on reliable production software."}' | python -m json.tool
+          curl -sf -X POST localhost:8000/career/agent -H "Content-Type: application/json" -d '{"user_id":"ci-test-user","message":"Find my skill gaps and create a learning plan"}' | python -m json.tool
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: /tmp/r
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (runs the full pipeline with SBERT embeddings)
+        run: docker build -t ranklab .
+      - name: Run container and hit /recommend
+        run: |
+          docker run -d --name rl -p 8000:8000 ranklab
+          for i in $(seq 1 60); do curl -sf localhost:8000/health && break || sleep 2; done
+          curl -sf "localhost:8000/recommend?user_id=u0001&k=5" | python3 -m json.tool
+          curl -sf localhost:8000/career/health | python3 -m json.tool
+          curl -sf localhost:8000/career/evaluate | python3 -m json.tool
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
