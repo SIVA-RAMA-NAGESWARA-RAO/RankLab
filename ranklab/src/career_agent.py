@@ -280,7 +280,12 @@ def _optional_llm_answer(message: str, profile: dict[str, Any], job: dict[str, A
                     return None
                 assistant = choices[0].get("message") or {}
                 calls = assistant.get("tool_calls") or []
-                messages.append({"role": "assistant", "content": assistant.get("content"), "tool_calls": calls})
+                assistant_message = {"role": "assistant", "content": assistant.get("content")}
+                if calls:
+                    if len(calls) > 3:
+                        return None
+                    assistant_message["tool_calls"] = calls
+                messages.append(assistant_message)
                 if not calls:
                     answer = assistant.get("content")
                     if isinstance(answer, str) and answer.strip():
@@ -314,6 +319,8 @@ def run_agent(user_id: str, message: str, job_id: str | None = None) -> dict[str
         raise LookupError("Create and save your career profile first.")
     tools_used: list[dict[str, str]] = [{"tool": "get_profile", "status": "ok"}]
     job = get_job(user_id, job_id) if job_id else None
+    if job_id and job is None:
+        raise LookupError("Saved job description not found for this profile.")
     if job is None:
         with _db() as con:
             row = con.execute(
