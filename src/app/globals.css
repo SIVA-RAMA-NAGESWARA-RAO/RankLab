@@ -62,3 +62,5 @@
 .career-delete{display:block;width:100%;margin-top:9px;padding:10px;border:1px solid #eadfd5;border-radius:4px;background:#fff;color:#8c6249;font-size:9px;font-weight:600;cursor:pointer}
 .career-delete:hover{background:#fbf5ef}
 .career-delete:disabled{opacity:.5;cursor:wait}
+
+.career-eval-status{font:400 9px/1.7 var(--mono);color:#667c4e;margin:18px 0 0;padding:10px 12px;background:#edf3e5;border-radius:4px}
