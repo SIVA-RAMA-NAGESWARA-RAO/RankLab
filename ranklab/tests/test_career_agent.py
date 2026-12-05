@@ -55,3 +55,17 @@ def test_invalid_user_identifier_is_rejected():
     from src.career_agent import get_profile
     with pytest.raises(ValueError):
         get_profile("../../other-user")
+
+def test_evidence_retrieval_and_requirement_signals():
+    profile = {
+        "headline": "Python backend developer",
+        "skills": ["Python", "FastAPI"],
+        "experience_summary": "Built a FastAPI service with tested REST endpoints.",
+    }
+    description = "Required: Python and FastAPI. Preferred: Docker. This role builds reliable backend services and tests."
+    result = analyze_job(profile, "Backend Engineer", "Example", description)
+    assert "python" in result["fit"]["required_skills"]
+    assert "docker" in result["fit"]["preferred_skills"]
+    python_evidence = next(item for item in result["retrieved_evidence"] if item["skill"] == "python")
+    assert python_evidence["profile_evidence"]
+    assert python_evidence["job_description_evidence"]
