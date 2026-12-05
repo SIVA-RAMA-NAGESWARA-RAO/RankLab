@@ -197,7 +197,7 @@ def _extract_skills(text: str) -> list[str]:
 
 def _matching_sentences(text: str, skill: str, limit: int = 2) -> list[str]:
     aliases = SKILL_ALIASES.get(skill, (skill,))
-    sentences = re.split(r"(?<=[.!?])\\s+|\\n+", text)
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", text)
     matches = []
     for sentence in sentences:
         candidate = sentence.strip()
@@ -232,10 +232,10 @@ def analyze_job(profile: dict[str, Any], title: str, company: str, description: 
     for skill in jd_skills:
         jd_snippets = _matching_sentences(description, skill)
         signal_text = " ".join(jd_snippets).lower()
-        if re.search(r"\\b(required|must[- ]have|minimum qualifications|basic qualifications)\\b", signal_text):
+        if re.search(r"\b(required|must[- ]have|minimum qualifications|basic qualifications)\b", signal_text):
             requirement = "required"
             required.append(skill)
-        elif re.search(r"\\b(preferred|nice to have|bonus|a plus)\\b", signal_text):
+        elif re.search(r"\b(preferred|nice to have|bonus|a plus)\b", signal_text):
             requirement = "preferred"
             preferred.append(skill)
         else:
