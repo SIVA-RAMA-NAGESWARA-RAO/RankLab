@@ -69,3 +69,45 @@ def test_evidence_retrieval_and_requirement_signals():
     python_evidence = next(item for item in result["retrieved_evidence"] if item["skill"] == "python")
     assert python_evidence["profile_evidence"]
     assert python_evidence["job_description_evidence"]
+
+def test_optional_llm_tool_call_loop_is_bounded_and_auditable(tmp_path, monkeypatch):
+    from src import career_agent
+    monkeypatch.setenv("RANKLAB_CAREER_DB", str(tmp_path / "career.sqlite3"))
+    monkeypatch.setenv("RANKLAB_LLM_BASE_URL", "https://llm.example/v1")
+    monkeypatch.setenv("RANKLAB_LLM_API_KEY", "test-only")
+    monkeypatch.setenv("RANKLAB_LLM_MODEL", "test-model")
+    init_store()
+    save_profile({"user_id": "tool-test-user", "headline": "Python backend developer", "skills": ["Python", "FastAPI"]})
+    save_job("tool-test-user", "Backend Intern", "Example", "Required: Python and FastAPI. Preferred: Docker. Build and test reliable backend services and APIs.")
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self.payload
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.responses = [
+                FakeResponse({"choices": [{"message": {"content": None, "tool_calls": [
+                    {"id": "call-profile", "function": {"name": "get_career_profile", "arguments": "{}"}},
+                    {"id": "call-analysis", "function": {"name": "analyze_saved_job", "arguments": "{}"}},
+                ]}}]}),
+                FakeResponse({"choices": [{"message": {"content": "Your Python evidence matches; Docker is a gap.", "tool_calls": []}}]}),
+            ]
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def post(self, *args, **kwargs):
+            return self.responses.pop(0)
+
+    monkeypatch.setattr(career_agent.httpx, "Client", FakeClient)
+    response = run_agent("tool-test-user", "Find my gaps and build a plan")
+    assert response["agent_mode"] == "llm_tool_calling"
+    assert "get_career_profile" in [tool["tool"] for tool in response["tools_used"]]
+    assert "analyze_saved_job" in [tool["tool"] for tool in response["tools_used"]]
+    assert "llm_synthesis" in [tool["tool"] for tool in response["tools_used"]]
+    assert "Docker" in response["answer"]
