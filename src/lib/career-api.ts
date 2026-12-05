@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 const MAX_BODY_BYTES = 28_000;
 
-export async function careerProxy(request: NextRequest, path: string, method: "GET" | "POST" | "PUT") {
+export async function careerProxy(request: NextRequest, path: string, method: "GET" | "POST" | "PUT" | "DELETE") {
   const base = process.env.RANKLAB_API_URL?.trim().replace(/\/+$/, "");
   if (!base) return NextResponse.json({ detail: "Career service is not configured." }, { status: 503, headers: { "Cache-Control": "no-store" } });
 
   let body: string | undefined;
-  if (method !== "GET") {
+  if (method === "POST" || method === "PUT") {
     body = await request.text();
     if (new TextEncoder().encode(body).byteLength > MAX_BODY_BYTES) {
       return NextResponse.json({ detail: "Request is too large. Reduce the profile or job description." }, { status: 413 });
