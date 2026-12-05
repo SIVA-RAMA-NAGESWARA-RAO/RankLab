@@ -1,4 +1,4 @@
-from src.career_agent import analyze_job, evaluate_agent, learning_plan, save_profile, get_profile, run_agent, init_store
+from src.career_agent import analyze_job, evaluate_agent, learning_plan, save_profile, save_job, get_profile, run_agent, init_store
 
 
 def test_skill_extraction_and_transparent_fit(tmp_path, monkeypatch):
