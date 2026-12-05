@@ -62,7 +62,12 @@ class CareerAgentInput(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.system = None
-    career_agent.init_store()
+    app.state.career_tools_ready = False
+    try:
+        career_agent.init_store()
+        app.state.career_tools_ready = True
+    except Exception as exc:
+        app.state.career_storage_error = type(exc).__name__
     data_dir = os.getenv("RANKLAB_DATA_DIR", "data")
     art_dir = os.getenv("RANKLAB_ARTIFACTS_DIR", "artifacts")
     if (Path(art_dir) / MODEL_FILE).exists() and (Path(art_dir) / META_FILE).exists():
@@ -89,13 +94,16 @@ def health(request: Request) -> dict:
     return {
         "status": "ok" if sys_ is not None else "degraded",
         "model_loaded": sys_ is not None,
-        "career_tools_ready": True,
+        "career_tools_ready": getattr(request.app.state, "career_tools_ready", False),
+        "career_storage_error": getattr(request.app.state, "career_storage_error", None),
         "model_load_error": getattr(request.app.state, "model_load_error", None),
     }
 
 
 @app.get("/career/health")
-def career_health() -> dict:
+def career_health(request: Request) -> dict:
+    if not getattr(request.app.state, "career_tools_ready", False):
+        raise HTTPException(503, "Career memory storage is not available.")
     return {"status": "ok", "storage": "sqlite", "agent_mode": "deterministic_tool_orchestration"}
 
 
