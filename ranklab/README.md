@@ -156,6 +156,12 @@ The core agent is deterministic and does not require a paid model key. An option
 
 Career records are stored in SQLite. Set RANKLAB_CAREER_DB to a path on a persistent mounted volume to retain them across container replacement. The default data/career.sqlite3 path is suitable for local development, but a free Render instance has an ephemeral filesystem: do not assume memory survives a redeploy or instance replacement until a persistent database/volume is configured. The workspace creates a random browser-side opaque ID; it is a bearer identifier, not account authentication. Anyone who obtains it may access that profile. If the optional LLM adapter is enabled, the user prompt and relevant profile/job evidence are sent to the configured model provider. Do not store passwords, government IDs, payment details, or other sensitive data.
 
+### Persistent career storage (production)
+
+The career API supports PostgreSQL through the server-only `RANKLAB_DATABASE_URL` environment variable. When it is absent, local development and tests continue to use SQLite. In production, provision the private `ranklab_private` schema and a least-privilege login role before enabling PostgreSQL; the runtime role needs only schema usage and CRUD on the three career tables, not schema ownership. The API verifies the schema at startup and does not run DDL with its runtime credentials.
+
+For Render's IPv4 network, use the Supabase shared pooler in **session mode** (port 5432), copied from the project's Connect dialog. Use the custom role plus project reference as the pooler username, keep the password URL-encoded, and set the complete URI as `RANKLAB_DATABASE_URL` on the Render API service. Never place the URI in frontend variables or commit it. The private schema is not exposed through the Supabase Data API; the API service connects directly through the pooler.
+
 ### Evaluation boundary
 
 The included skill-extraction-regression-v1 suite is a small deterministic regression check, not a measured LLM benchmark. The recommender's existing offline ranking metrics remain separate from career-agent quality checks. No job-match score is an ATS score, hiring probability, or claim of interview success. Missing skills mean they were not found in the supplied profile text, not that the candidate cannot perform them.
