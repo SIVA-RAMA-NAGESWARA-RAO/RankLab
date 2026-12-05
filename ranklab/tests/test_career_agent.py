@@ -1,0 +1,39 @@
+from src.career_agent import analyze_job, evaluate_agent, learning_plan, save_profile, get_profile, run_agent, init_store
+
+
+def test_skill_extraction_and_transparent_fit(tmp_path, monkeypatch):
+    monkeypatch.setenv("RANKLAB_CAREER_DB", str(tmp_path / "career.sqlite3"))
+    init_store()
+    profile = {"headline": "Python backend developer", "skills": ["python", "fastapi", "postgresql"],
+               "experience_summary": "Built REST APIs using FastAPI and SQL."}
+    result = analyze_job(profile, "Backend Engineer", "Example", 
+                         "We need Python, FastAPI, PostgreSQL, Docker and AWS experience. " * 3)
+    assert "python" in result["fit"]["matched_skills"]
+    assert "docker" in result["fit"]["missing_or_unverified_skills"]
+    assert 0 <= result["fit"]["score"] <= 100
+    assert "not a probability" in result["fit"]["score_note"]
+
+
+def test_profile_persistence_and_agent_tool_trace(tmp_path, monkeypatch):
+    monkeypatch.setenv("RANKLAB_CAREER_DB", str(tmp_path / "career.sqlite3"))
+    init_store()
+    save_profile({"user_id": "test-user-123", "headline": "Backend engineer", "skills": ["Python", "SQL"]})
+    assert get_profile("test-user-123")["headline"] == "Backend engineer"
+    response = run_agent("test-user-123", "Review my career profile")
+    assert response["intent"] == "career_profile_review"
+    assert response["tools_used"][0]["tool"] == "get_profile"
+
+
+def test_learning_plan_and_eval_are_bounded():
+    analysis = {"fit": {"missing_or_unverified_skills": ["docker", "aws"], "matched_skills": ["python"]}}
+    plan = learning_plan(analysis)
+    assert len(plan["weeks"]) == 2
+    evaluation = evaluate_agent()
+    assert evaluation["cases"] == 4
+    assert 0 <= evaluation["pass_rate"] <= 1
+
+
+def test_short_job_description_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        analyze_job({}, "Engineer", "Company", "Too short")
