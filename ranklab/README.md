@@ -154,7 +154,7 @@ The core agent is deterministic and does not require a paid model key. An option
 
 ### Memory and deployment notes
 
-Career records are stored in SQLite. Set RANKLAB_CAREER_DB to a path on a persistent mounted volume to retain them across container replacement. The default data/career.sqlite3 path is suitable for local development, but a free Render instance has an ephemeral filesystem: do not assume memory survives a redeploy or instance replacement until a persistent database/volume is configured. The workspace creates a random browser-side opaque ID; it is a bearer identifier, not account authentication. Anyone who obtains it may access that profile. Do not store passwords, government IDs, payment details, or other sensitive data.
+Career records are stored in SQLite. Set RANKLAB_CAREER_DB to a path on a persistent mounted volume to retain them across container replacement. The default data/career.sqlite3 path is suitable for local development, but a free Render instance has an ephemeral filesystem: do not assume memory survives a redeploy or instance replacement until a persistent database/volume is configured. The workspace creates a random browser-side opaque ID; it is a bearer identifier, not account authentication. Anyone who obtains it may access that profile. If the optional LLM adapter is enabled, the user prompt and relevant profile/job evidence are sent to the configured model provider. Do not store passwords, government IDs, payment details, or other sensitive data.
 
 ### Evaluation boundary
 
